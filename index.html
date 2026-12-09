@@ -3,46 +3,104 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#6b4a2a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>Странник Свитков</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html, body { width:100%; height:100%; overflow:hidden; background:#0d0a07; font-family:Georgia, 'Times New Roman', serif; user-select:none; }
   canvas#game { display:block; }
-  #overlay { position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
-    background:radial-gradient(circle at 50% 40%, #2a1e12 0%, #0d0a07 70%); z-index:100; padding:24px; }
-  #overlay.hidden { display:none; }
-  .scroll { position:relative; width:min(560px, 94vw); max-height:88vh; overflow-y:auto;
+
+  #overlay, #pause-overlay {
+    position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+    background:radial-gradient(circle at 50% 40%, #2a1e12 0%, #0d0a07 70%);
+    z-index:100; padding:24px;
+  }
+  #overlay.hidden, #pause-overlay.hidden { display:none; }
+  #pause-overlay { background:rgba(13,10,7,.85); backdrop-filter:blur(6px); z-index:110; }
+
+  .scroll {
+    position:relative; width:min(560px, 94vw); max-height:88vh; overflow-y:auto;
     background:linear-gradient(180deg,#f2e4c2 0%, #e6d3a8 55%, #d8c091 100%);
     border-radius:6px; padding:2.4rem 2.2rem 2rem;
     box-shadow:0 0 0 5px #6b4a2a, 0 0 0 9px #34210f, 0 24px 70px rgba(0,0,0,.85);
-    color:#3a2712; text-align:center; }
-  .scroll::before, .scroll::after { content:''; position:absolute; left:-26px; right:-26px; height:28px;
-    background:linear-gradient(180deg,#8b6034,#4a2e16 45%, #8b6034); border-radius:14px; box-shadow:0 5px 16px rgba(0,0,0,.7); }
+    color:#3a2712; text-align:center;
+  }
+  .scroll::before, .scroll::after {
+    content:''; position:absolute; left:-26px; right:-26px; height:28px;
+    background:linear-gradient(180deg,#8b6034,#4a2e16 45%, #8b6034);
+    border-radius:14px; box-shadow:0 5px 16px rgba(0,0,0,.7);
+  }
   .scroll::before { top:-20px; } .scroll::after { bottom:-20px; }
-  .scroll h1 { font-size:clamp(24px,5vw,38px); letter-spacing:.06em; margin-bottom:.2em;
-    color:#4a2e16; text-shadow:0 1px 0 #fff6d8, 0 3px 6px rgba(0,0,0,.25); }
+  .scroll h1 {
+    font-size:clamp(24px,5vw,38px); letter-spacing:.06em; margin-bottom:.2em;
+    color:#4a2e16; text-shadow:0 1px 0 #fff6d8, 0 3px 6px rgba(0,0,0,.25);
+  }
   .divider { display:flex; align-items:center; gap:.6rem; margin:.9rem 0 1.1rem; color:#8a6a3a; }
   .divider::before, .divider::after { content:''; flex:1; height:1px; background:linear-gradient(90deg,transparent,#a08050,transparent); }
   .scroll p { font-size:.95rem; line-height:1.55; color:#5a4224; margin-bottom:.55rem; }
   .scroll .hint { font-size:.82rem; color:#7a6038; font-style:italic; }
   .keys { display:flex; flex-wrap:wrap; gap:.4rem; justify-content:center; margin:.8rem 0 1.2rem; }
-  .key { background:#fff8e4; border:2px solid #b09060; border-radius:6px;
-    padding:.28rem .6rem; font-size:.8rem; font-weight:bold; color:#4a2e16; box-shadow:0 2px 0 #b09060; }
-  .btn { display:inline-block; cursor:pointer; border:none; font-family:inherit;
+  .key {
+    background:#fff8e4; border:2px solid #b09060; border-radius:6px;
+    padding:.28rem .6rem; font-size:.8rem; font-weight:bold; color:#4a2e16;
+    box-shadow:0 2px 0 #b09060;
+  }
+  .btn {
+    display:inline-block; cursor:pointer; border:none; font-family:inherit;
     background:linear-gradient(180deg,#a0602e,#6e3c16); color:#ffeec8;
     font-size:1.15rem; font-weight:bold; letter-spacing:.05em;
     padding:.85rem 2.4rem; border-radius:8px;
     box-shadow:0 5px 0 #3d2109, 0 8px 18px rgba(0,0,0,.45);
-    transition:transform .08s, box-shadow .08s; }
+    transition:transform .08s, box-shadow .08s;
+  }
   .btn:active { transform:translateY(4px); box-shadow:0 1px 0 #3d2109; }
+  .btn-secondary {
+    display:inline-block; cursor:pointer; border:none; font-family:inherit;
+    background:linear-gradient(180deg,#8a7a5a,#5a4a30); color:#ffeec8;
+    font-size:.95rem; font-weight:bold; letter-spacing:.05em;
+    padding:.65rem 1.5rem; border-radius:6px;
+    box-shadow:0 4px 0 #2e2415, 0 6px 14px rgba(0,0,0,.35);
+    transition:transform .08s, box-shadow .08s;
+    margin-top:.6rem;
+  }
+  .btn-secondary:active { transform:translateY(3px); box-shadow:0 1px 0 #2e2415; }
+
+  .mini-btns {
+    display:flex; flex-wrap:wrap; gap:.5rem; justify-content:center;
+    margin:.9rem 0 .3rem;
+  }
+  .btn-mini {
+    background:#e6d3a8; border:2px solid #a08050; color:#4a2e16;
+    font-family:inherit; font-size:.82rem; font-weight:bold;
+    padding:.5rem .9rem; border-radius:6px; cursor:pointer;
+    transition:background .12s, transform .08s;
+    box-shadow:0 2px 0 #a08050;
+  }
+  .btn-mini:hover { background:#f2e4c2; }
+  .btn-mini:active { transform:translateY(2px); box-shadow:0 0 0 #a08050; }
+  .btn-mini.busy { opacity:.6; pointer-events:none; }
+  #btn-install { display:none; }
+  #btn-install.show { display:inline-block; }
+
+  .version {
+    font-size:.72rem; color:#7a6038; letter-spacing:.1em;
+    margin-top:1rem; opacity:.75; font-style:italic;
+  }
+  .version b { color:#4a2e16; }
+
   #hud { position:fixed; inset:0; pointer-events:none; z-index:50; display:none; }
   #hud.on { display:block; }
-  .panel { position:absolute; top:14px; background:rgba(20,14,8,.72);
+  .panel {
+    position:absolute; top:14px; background:rgba(20,14,8,.72);
     border:2px solid #6b4a2a; border-radius:10px; padding:10px 14px;
     color:#f0e0c0; font-size:13px; backdrop-filter:blur(4px);
-    box-shadow:0 4px 18px rgba(0,0,0,.5); }
+    box-shadow:0 4px 18px rgba(0,0,0,.5);
+  }
   #panel-left { left:14px; width:min(240px, 42vw); }
   #panel-right { right:14px; text-align:right; min-width:120px; }
+
   .bar { height:12px; border-radius:6px; background:#2a1a10; overflow:hidden; margin:4px 0 6px; border:1px solid #4a3020; }
   .bar > div { height:100%; width:100%; transition:width .15s; border-radius:5px; }
   #hp-fill { background:linear-gradient(90deg,#c03030,#ff6060); }
@@ -54,24 +112,52 @@
   .res-dot { width:8px; height:8px; border-radius:50%; background:#3a2a18; border:1px solid #6b4a2a; }
   .res-dot.on { background:#ffd700; box-shadow:0 0 6px #ffd700; }
   #biome-name { font-size:11px; opacity:.8; margin-top:6px; }
-  #minimap { position:fixed; top:130px; right:14px; width:120px; height:120px;
-    border:2px solid #6b4a2a; border-radius:10px; background:rgba(20,14,8,.85);
-    box-shadow:0 4px 18px rgba(0,0,0,.5); z-index:55; display:none; pointer-events:none; }
+
+  #btn-pause {
+    position:fixed; top:14px; left:50%; transform:translateX(-50%);
+    z-index:52; cursor:pointer; display:none;
+    background:rgba(20,14,8,.75); border:2px solid #6b4a2a;
+    color:#f0e0c0; font-family:inherit; font-size:18px;
+    padding:6px 16px; border-radius:10px;
+    backdrop-filter:blur(4px);
+    box-shadow:0 4px 12px rgba(0,0,0,.5);
+  }
+  #btn-pause.on { display:block; }
+  #btn-pause:hover { background:rgba(80,58,34,.9); }
+  #btn-pause:active { transform:translateX(-50%) translateY(2px); }
+
+  #minimap {
+    position:fixed; top:70px; right:14px;
+    width:120px; height:120px;
+    border:2px solid #6b4a2a; border-radius:10px;
+    background:rgba(20,14,8,.85);
+    box-shadow:0 4px 18px rgba(0,0,0,.5);
+    z-index:55; display:none; pointer-events:none;
+  }
   #minimap.on { display:block; }
-  @media (max-width:600px) { #minimap { width:90px; height:90px; top:120px; } }
-  #region-banner { position:fixed; top:18%; left:50%; transform:translateX(-50%);
+  @media (max-width:600px) {
+    #minimap { width:90px; height:90px; top:60px; }
+  }
+
+  #region-banner {
+    position:fixed; top:18%; left:50%; transform:translateX(-50%);
     font-family:Georgia, serif; font-size:clamp(20px,4vw,32px);
     color:#f0e0c0; letter-spacing:.12em; text-align:center;
     text-shadow:0 0 24px rgba(0,0,0,.95), 0 2px 6px #000;
-    opacity:0; transition:opacity .6s; pointer-events:none; z-index:70; white-space:nowrap; }
+    opacity:0; transition:opacity .6s;
+    pointer-events:none; z-index:70; white-space:nowrap;
+  }
   #region-banner.show { opacity:1; }
+
   #controls { position:fixed; inset:0; z-index:60; display:none; pointer-events:none; }
   #controls.on { display:block; }
   .pad { position:absolute; bottom:18px; left:18px; width:150px; height:150px; pointer-events:auto; }
-  .pad button, .act button { position:absolute; border:none; border-radius:14px;
+  .pad button, .act button {
+    position:absolute; border:none; border-radius:14px;
     background:rgba(40,28,16,.6); border:2px solid #8a6a3a; color:#f0e0c0;
     font-size:20px; display:flex; align-items:center; justify-content:center;
-    backdrop-filter:blur(3px); touch-action:none; }
+    backdrop-filter:blur(3px); touch-action:none;
+  }
   .pad button { width:50px; height:50px; }
   .pad button.active, .act button.active { background:rgba(160,110,50,.85); }
   .pad .up { left:50px; top:0; } .pad .left { left:0; top:50px; }
@@ -104,6 +190,8 @@
   </div>
 </div>
 
+<button id="btn-pause">⏸ Пауза</button>
+
 <div id="controls">
   <div class="pad">
     <button class="up"    data-key="w">▲</button>
@@ -129,14 +217,91 @@
       <span class="key">W A S D</span>
       <span class="key">ПРОБЕЛ / J — удар</span>
       <span class="key">SHIFT / K — уклонение</span>
+      <span class="key">ESC — пауза</span>
     </div>
     <button class="btn" id="btn-start">В путь</button>
-    <p class="hint" style="margin-top:1rem;" id="best-hint"></p>
+    <div class="mini-btns">
+      <button class="btn-mini" id="btn-refresh" title="Сбросить кеш и перезагрузить">🔄 Обновить</button>
+      <button class="btn-mini" id="btn-install" title="Установить как приложение">📲 Установить</button>
+      <button class="btn-mini" id="btn-download" title="Скачать HTML-файл">⬇ Скачать</button>
+    </div>
+    <p class="hint" style="margin-top:.4rem;" id="best-hint"></p>
+    <p class="version">Версия <b id="version-display">1.1.0</b></p>
+  </div>
+</div>
+
+<div id="pause-overlay" class="hidden">
+  <div class="scroll">
+    <h1>Пауза</h1>
+    <div class="divider">✦</div>
+    <p style="font-size:.95rem;">Передохни, странник. Мир подождёт.</p>
+    <div class="divider">✦</div>
+    <button class="btn" id="btn-resume">Продолжить</button>
+    <br>
+    <button class="btn-secondary" id="btn-quit">В главное меню</button>
+    <p class="version">Версия <b id="version-display-2">1.1.0</b></p>
   </div>
 </div>
 
 <script>
-/* БАЗА */
+/* ============================================================
+   ВЕРСИЯ
+============================================================ */
+const APP_VERSION = '1.1.0';
+document.getElementById('version-display').textContent = APP_VERSION;
+document.getElementById('version-display-2').textContent = APP_VERSION;
+
+/* ============================================================
+   PWA — манифест через data URL + регистрация SW
+============================================================ */
+(function registerPWA() {
+  // Иконка — SVG с мечом на тёмном фоне
+  const iconSVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">'
+    + '<rect width="512" height="512" fill="#1a0f00"/>'
+    + '<circle cx="256" cy="256" r="210" fill="#6b4a2a" stroke="#c8a050" stroke-width="10"/>'
+    + '<path d="M 256 90 L 272 210 L 272 370 L 240 370 L 240 210 Z" fill="#e8d8b0"/>'
+    + '<path d="M 258 100 L 264 210 L 264 370 L 252 370 L 252 210 Z" fill="#fff" opacity="0.55"/>'
+    + '<rect x="210" y="370" width="92" height="22" rx="4" fill="#c8a050"/>'
+    + '<rect x="248" y="392" width="16" height="46" rx="4" fill="#8a5a2a"/>'
+    + '<circle cx="256" cy="446" r="10" fill="#c8a050"/>'
+    + '</svg>';
+  const iconData = 'data:image/svg+xml,' + encodeURIComponent(iconSVG);
+
+  const startURL = window.location.href.split('?')[0].split('#')[0];
+  const scopeURL = startURL.replace(/[^/]*$/, '');
+
+  const manifest = {
+    name: 'Странник Свитков',
+    short_name: 'Странник',
+    description: 'Пиксельный экшн-рогалик: биомы, лагеря врагов, прокачка оружия',
+    start_url: startURL,
+    scope: scopeURL,
+    display: 'standalone',
+    orientation: 'any',
+    background_color: '#0d0a07',
+    theme_color: '#6b4a2a',
+    icons: [
+      { src: iconData, sizes: '192x192', type: 'image/svg+xml', purpose: 'any' },
+      { src: iconData, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+    ]
+  };
+
+  const manifestData = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(manifest));
+  const link = document.createElement('link');
+  link.rel = 'manifest';
+  link.href = manifestData;
+  document.head.appendChild(link);
+
+  // apple-touch-icon
+  const appleIcon = document.createElement('link');
+  appleIcon.rel = 'apple-touch-icon';
+  appleIcon.href = iconData;
+  document.head.appendChild(appleIcon);
+})();
+
+/* ============================================================
+   БАЗА
+============================================================ */
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 let W = 0, H = 0;
@@ -167,10 +332,13 @@ let player, enemies, resources, particles, texts, fallingRocks;
 let keys = {};
 let camera = { x:0, y:0 };
 let gameTime = 0, spawnTimer = 0, resTimer = 0, rockDropTimer = 3;
-let running = false, gameOver = false;
+let running = false, gameOver = false, paused = false;
 let shake = 0;
 let currentRegion = null, regionCooldown = 0;
 let solidsCache = [], slowsCache = [];
+
+/* Сохранение стартового HTML для возврата в меню */
+const START_SCROLL_HTML = document.getElementById('scroll-content').innerHTML;
 
 const hud = {
   hpFill: document.getElementById('hp-fill'),
@@ -254,7 +422,7 @@ function shade(hex, amt) {
   return `rgb(${r},${g},${b})`;
 }
 
-/* КОЛЛИЗИИ И ЗАМЕДЛЕНИЕ */
+/* КОЛЛИЗИИ */
 function scanNearby(x, y, radiusChunks = 2) {
   const solids = [], slows = [];
   const px = Math.floor(x / CHUNK), py = Math.floor(y / CHUNK);
@@ -345,7 +513,7 @@ function resetGame() {
   };
   enemies = []; resources = []; particles = []; texts = []; fallingRocks = [];
   gameTime = 0; spawnTimer = 1.2; resTimer = 1.5; rockDropTimer = 3;
-  gameOver = false; shake = 0;
+  gameOver = false; paused = false; shake = 0;
   currentRegion = null; regionCooldown = 0;
   solidsCache = []; slowsCache = [];
   camera.x = -W/2; camera.y = -H/2;
@@ -473,7 +641,7 @@ function getReach()  { return WEAPONS[player.weapon].reach + (player.level - 1) 
 function getDamage() { return WEAPONS[player.weapon].dmg   + (player.level - 1) * 2.5; }
 function tryAttack() {
   const p = player;
-  if (!running || gameOver || p.attackCd > 0) return;
+  if (!running || gameOver || paused || p.attackCd > 0) return;
   p.attackCd = ATTACK_CD; p.attackTime = ATTACK_DUR;
   const reach = getReach();
   let aim = p.facing > 0 ? 0 : Math.PI, nearest = null, nd = Infinity;
@@ -499,7 +667,7 @@ function tryAttack() {
 }
 function tryDodge() {
   const p = player;
-  if (!running || gameOver || p.dodgeCd > 0) return;
+  if (!running || gameOver || paused || p.dodgeCd > 0) return;
   let mx = 0, my = 0;
   if (keys.w) my -= 1; if (keys.s) my += 1;
   if (keys.a) mx -= 1; if (keys.d) mx += 1;
@@ -646,9 +814,10 @@ function update(dt) {
 }
 
 function endGame() {
-  gameOver = true; running = false;
+  gameOver = true; running = false; paused = false;
   document.getElementById('controls').classList.remove('on');
   document.getElementById('minimap').classList.remove('on');
+  document.getElementById('btn-pause').classList.remove('on');
   const prevBest = loadBest();
   const best = saveBest();
   const newRecord = gameTime > prevBest.time;
@@ -663,9 +832,13 @@ function endGame() {
     <p style="font-size:0.85rem; opacity:0.75;">Лучший забег: ${fmtTime(best.time)} · ур. ${best.level} · ${best.kills} убийств · ${best.gold} 🪙</p>
     <div class="divider">✦</div>
     <button class="btn" id="btn-restart">Снова в путь</button>
+    <br>
+    <button class="btn-secondary" id="btn-back-menu">В главное меню</button>
+    <p class="version">Версия <b>${APP_VERSION}</b></p>
   `;
   document.getElementById('overlay').classList.remove('hidden');
   document.getElementById('btn-restart').addEventListener('click', startGame);
+  document.getElementById('btn-back-menu').addEventListener('click', quitToMenu);
 }
 function fmtTime(t) {
   const m = Math.floor(t / 60), s = Math.floor(t % 60);
@@ -1246,13 +1419,153 @@ function render() {
   if (running && !gameOver) drawMinimap();
 }
 
-/* ЦИКЛ */
+/* ============================================================
+   ПАУЗА / МЕНЮ
+============================================================ */
+function togglePause() {
+  if (!running || gameOver) return;
+  paused = !paused;
+  document.getElementById('pause-overlay').classList.toggle('hidden', !paused);
+  if (paused) {
+    document.getElementById('controls').classList.remove('on');
+  } else {
+    document.getElementById('controls').classList.add('on');
+  }
+}
+
+function quitToMenu() {
+  paused = false; running = false; gameOver = false;
+  document.getElementById('pause-overlay').classList.add('hidden');
+  document.getElementById('hud').classList.remove('on');
+  document.getElementById('controls').classList.remove('on');
+  document.getElementById('minimap').classList.remove('on');
+  document.getElementById('btn-pause').classList.remove('on');
+  resetGame();
+  ctx.fillStyle = '#0a0804';
+  ctx.fillRect(0, 0, W, H);
+  document.getElementById('scroll-content').innerHTML = START_SCROLL_HTML;
+  setupMainMenu();
+  renderBestHint();
+  document.getElementById('overlay').classList.remove('hidden');
+}
+
+/* ============================================================
+   ОБНОВЛЕНИЕ / УСТАНОВКА / СКАЧИВАНИЕ
+============================================================ */
+async function forceUpdate() {
+  const btn = document.getElementById('btn-refresh');
+  if (btn) { btn.classList.add('busy'); btn.textContent = '🔄 Обновление...'; }
+  try {
+    if ('caches' in window) {
+      const names = await caches.keys();
+      await Promise.all(names.map(n => caches.delete(n)));
+    }
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map(r => r.unregister()));
+    }
+  } catch (e) { console.warn('Cache clear failed', e); }
+  const url = new URL(window.location.href);
+  url.searchParams.set('v', Date.now());
+  window.location.replace(url.toString());
+}
+
+async function downloadApp() {
+  const btn = document.getElementById('btn-download');
+  if (btn) { btn.classList.add('busy'); btn.textContent = '⬇ Готовим...'; }
+  try {
+    const resp = await fetch(window.location.href, { cache: 'no-store' });
+    const html = await resp.text();
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'strannik-svitkov.html';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (e) {
+    // fallback: скачать текущий DOM
+    const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'strannik-svitkov.html';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  if (btn) { btn.classList.remove('busy'); btn.textContent = '⬇ Скачать'; }
+}
+
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  const btn = document.getElementById('btn-install');
+  if (btn) btn.classList.add('show');
+});
+window.addEventListener('appinstalled', () => {
+  const btn = document.getElementById('btn-install');
+  if (btn) btn.classList.remove('show');
+  deferredInstallPrompt = null;
+});
+async function installPWA() {
+  if (!deferredInstallPrompt) {
+    alert('Чтобы установить:\n\n• Android/Chrome: меню ⋮ → «Установить приложение»\n• iPhone/Safari: кнопка «Поделиться» → «На экран Домой»\n• Desktop Chrome/Edge: иконка ⊕ в адресной строке');
+    return;
+  }
+  deferredInstallPrompt.prompt();
+  const choice = await deferredInstallPrompt.userChoice;
+  if (choice.outcome === 'accepted') {
+    const btn = document.getElementById('btn-install');
+    if (btn) btn.classList.remove('show');
+  }
+  deferredInstallPrompt = null;
+}
+
+/* ============================================================
+   МЕНЮ — слушатели (переустанавливаются после quitToMenu)
+============================================================ */
+function setupMainMenu() {
+  const startBtn = document.getElementById('btn-start');
+  const refreshBtn = document.getElementById('btn-refresh');
+  const downloadBtn = document.getElementById('btn-download');
+  const installBtn = document.getElementById('btn-install');
+  // Защита от дублирования
+  const newStart = startBtn.cloneNode(true);
+  startBtn.parentNode.replaceChild(newStart, startBtn);
+  newStart.addEventListener('click', startGame);
+  if (refreshBtn) {
+    const newR = refreshBtn.cloneNode(true);
+    refreshBtn.parentNode.replaceChild(newR, refreshBtn);
+    newR.addEventListener('click', forceUpdate);
+  }
+  if (downloadBtn) {
+    const newD = downloadBtn.cloneNode(true);
+    downloadBtn.parentNode.replaceChild(newD, downloadBtn);
+    newD.addEventListener('click', downloadApp);
+  }
+  if (installBtn) {
+    const newI = installBtn.cloneNode(true);
+    installBtn.parentNode.replaceChild(newI, installBtn);
+    newI.addEventListener('click', installPWA);
+    if (deferredInstallPrompt) newI.classList.add('show');
+  }
+}
+
+/* ============================================================
+   ЦИКЛ
+============================================================ */
 let lastTime = performance.now();
 function loop(now) {
   const dt = Math.min((now - lastTime) / 1000, 0.05);
   lastTime = now;
-  if (running && !gameOver) update(dt);
-  render();
+  if (running) {
+    if (!gameOver && !paused) update(dt);
+    render();
+  }
   const dgeBtn = document.getElementById('btn-dge');
   if (dgeBtn) dgeBtn.classList.toggle('cool', player && player.dodgeCd > 0);
   requestAnimationFrame(loop);
@@ -1262,6 +1575,11 @@ function loop(now) {
 window.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)) e.preventDefault();
+  if (k === 'escape') {
+    if (running && !gameOver) togglePause();
+    return;
+  }
+  if (paused) return;
   if (k === 'arrowup') keys.w = true;
   else if (k === 'arrowdown') keys.s = true;
   else if (k === 'arrowleft') keys.a = true;
@@ -1280,6 +1598,7 @@ window.addEventListener('keyup', e => {
   else if (k === 'arrowright') keys.d = false;
   else keys[k] = false;
 });
+
 document.querySelectorAll('[data-key]').forEach(btn => {
   const key = btn.dataset.key;
   const on  = e => { e.preventDefault(); keys[key] = true; btn.classList.add('active'); };
@@ -1297,21 +1616,28 @@ document.getElementById('btn-dge').addEventListener('pointerdown', e => { e.prev
 document.getElementById('btn-dge').addEventListener('pointerup', e => e.currentTarget.classList.remove('active'));
 document.getElementById('btn-dge').addEventListener('pointerleave', e => e.currentTarget.classList.remove('active'));
 
+document.getElementById('btn-pause').addEventListener('click', togglePause);
+document.getElementById('btn-resume').addEventListener('click', togglePause);
+document.getElementById('btn-quit').addEventListener('click', quitToMenu);
+
 /* СТАРТ */
 function startGame() {
   initAudio();
   if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
   resetGame();
   document.getElementById('overlay').classList.add('hidden');
+  document.getElementById('pause-overlay').classList.add('hidden');
   document.getElementById('hud').classList.add('on');
   document.getElementById('controls').classList.add('on');
   document.getElementById('minimap').classList.add('on');
-  running = true;
+  document.getElementById('btn-pause').classList.add('on');
+  running = true; gameOver = false; paused = false;
   lastTime = performance.now();
   sizeMinimap();
   setTimeout(() => checkRegionChange(), 200);
 }
-document.getElementById('btn-start').addEventListener('click', startGame);
+
+setupMainMenu();
 resetGame();
 running = false;
 renderBestHint();
